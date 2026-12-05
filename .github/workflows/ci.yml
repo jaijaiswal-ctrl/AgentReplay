@@ -81,6 +81,38 @@ jobs:
       - run: pip install -e ".[dev]" crewai litellm openai-agents
       - run: pytest -q tests/test_crewai_litellm.py tests/test_langchain_tools.py tests/test_e2e_bring_your_own_agent.py
 
+  langchain-matrix:
+    name: LC/LG ${{ matrix.name }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: min
+            core: "0.3"
+            lg: "0.2"
+          - name: latest major
+            core: "1"
+            lg: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: >
+          pip install -e ".[dev]"
+          "langchain-core==${{ matrix.core }}.*"
+          "langgraph==${{ matrix.lg }}.*"
+      - run: >
+          pytest -q tests/test_langgraph_adapter.py
+          tests/test_langchain_tools.py
+
   ingest:
     name: Ingest API (py${{ matrix.python }})
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -153,7 +185,7 @@ jobs:
   ci-ok:
     name: CI passed
     if: always()
-    needs: [sdk, package, frameworks, ingest, demo, web]
+    needs: [sdk, package, frameworks, langchain-matrix, ingest, demo, web]
     runs-on: ubuntu-24.04
     steps:
       - run: |
